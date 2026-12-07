@@ -133,6 +133,14 @@ def cmd_run(args: argparse.Namespace) -> None:
         print(response)
 
 
+def cmd_eval(args: argparse.Namespace) -> None:
+    if not args.grade_examples:
+        print("Nothing to do: only --grade-examples is implemented in this slice.", file=sys.stderr)
+        sys.exit(2)
+    from evals.grade_examples import main as grade_main
+    sys.exit(grade_main(verbose=args.verbose, as_json=args.json))
+
+
 def _load_input(args: argparse.Namespace) -> dict:
     if hasattr(args, "input") and args.input:
         if args.input.strip().startswith("{"):
@@ -173,9 +181,15 @@ def main() -> None:
     p_run.add_argument("--max-tokens", type=int, default=1024)
     p_run.add_argument("--output", "-o", help="Save response to this file")
 
+    # eval (graders only in this slice: no API calls)
+    p_eval = sub.add_parser("eval", help="Grade outputs with the deterministic eval graders")
+    p_eval.add_argument("--grade-examples", action="store_true", help="Grade each prompt's shipped example_output (no API call)")
+    p_eval.add_argument("--verbose", "-v", action="store_true", help="Show soft flags and detail for passing checks")
+    p_eval.add_argument("--json", action="store_true", help="Machine-readable output")
+
     args = parser.parse_args()
 
-    commands = {"list": cmd_list, "info": cmd_info, "preview": cmd_preview, "run": cmd_run}
+    commands = {"list": cmd_list, "info": cmd_info, "preview": cmd_preview, "run": cmd_run, "eval": cmd_eval}
     commands[args.command](args)
 
 
