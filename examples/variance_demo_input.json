@@ -1,0 +1,23 @@
+{
+  "_note": "Invented figures for a made-up company. Not client data.",
+  "period": "October 2026",
+  "reporting_entity": "Harbour & Pine Ltd (invented)",
+  "line_items": [
+    {"name": "Revenue", "category": "revenue", "actual": 612400, "budget": 640000},
+    {"name": "Cost of Sales", "category": "cost", "actual": 318500, "budget": 326400},
+    {"name": "Staff Costs", "category": "cost", "actual": 142300, "budget": 135000},
+    {"name": "Marketing", "category": "cost", "actual": 14200, "budget": 26000},
+    {"name": "Premises", "category": "cost", "actual": 21000, "budget": 20500},
+    {"name": "Other Overheads", "category": "cost", "actual": 38600, "budget": 38100},
+    {"name": "EBITDA", "category": "profit", "actual": 77800, "budget": 94000}
+  ],
+  "materiality_threshold_abs": 5000,
+  "materiality_threshold_pct": 3.0,
+  "materiality_rule": "either",
+  "analyst_notes": [
+    "Revenue shortfall: two delayed contract signatures",
+    "Staff costs: two contractors started a month early",
+    "Marketing: autumn campaign deferred to November"
+  ],
+  "tone": "executive"
+}

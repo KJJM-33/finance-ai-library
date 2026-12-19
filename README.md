@@ -25,6 +25,14 @@ Or browse and run everything from the browser:
 streamlit run app/streamlit_app.py --server.port 8513
 ```
 
+### Public demo (no API key)
+
+```bash
+DEMO_MODE=1 streamlit run app/streamlit_app.py --server.port 8513
+```
+
+Opens on `variance_commentary` with invented budget-against-actual data, a stored commentary, and a tie-out panel that traces every figure in it to the table. One stored example misstates a figure so you can see the check fail. No model is called. Sample files are in `examples/`; the check is `lib/demo_tieout.py`.
+
 ## Prompt catalogue
 
 | Category | Count | Key prompts |

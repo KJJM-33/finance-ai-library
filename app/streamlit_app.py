@@ -13,13 +13,20 @@ from lib.loader import load_all_prompts, list_categories
 from lib.renderer import coerce_inputs, resolve_computed, render_template
 from lib.runner import run_prompt_from_def
 from lib.providers import create_provider
+from lib import demo_tieout
+
+# Public demo: no API key, no model call, stored output only.
+DEMO_MODE = os.environ.get("DEMO_MODE", "").strip() == "1"
+# Placeholders: set once the links exist.
+README_RESULTS_URL = os.environ.get("DEMO_README_URL", "https://github.com/KJJM-33/finance-ai-library#readme")
+LINKEDIN_URL = os.environ.get("DEMO_LINKEDIN_URL", "")  # TODO: add LinkedIn profile URL
 
 # ── Page config ────────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="Finance AI Library",
+    page_title="Finance AI Library" if not DEMO_MODE else "AI variance commentary, checked",
     page_icon="📊",
-    layout="wide",
-    initial_sidebar_state="expanded",
+    layout="centered" if DEMO_MODE else "wide",
+    initial_sidebar_state="collapsed" if DEMO_MODE else "expanded",
 )
 
 CATEGORY_LABELS = {
@@ -282,8 +289,98 @@ def render_run_panel(prompt_def: dict, provider_cfg: dict) -> None:
                 st.markdown(prompt_def["example_output"])
 
 
+
+# ── Public demo page ───────────────────────────────────────────────────────────
+def _tie_out_panel(commentary: str, inputs: dict) -> None:
+    rows = demo_tieout.tie_out_rows(commentary, inputs)
+    passed, total = demo_tieout.summarise(rows)
+    foot = demo_tieout.foot_check(inputs)
+
+    if passed == total:
+        st.success(f"{passed} of {total} figures trace to the table.")
+    else:
+        st.error(f"{passed} of {total} figures trace to the table. {total - passed} do not.")
+
+    if foot.passed:
+        st.success(
+            f"The table foots: the line variances sum to £{abs(foot.components):,.0f} "
+            f"{'adverse' if foot.total < 0 else 'favourable'}, equal to the EBITDA variance."
+        )
+    else:
+        st.error("The table does not foot: line variances differ from the EBITDA variance.")
+
+    st.dataframe(
+        rows,
+        hide_index=True,
+        use_container_width=True,
+        column_config={"Note": st.column_config.TextColumn("Note", help="Possible origin, for the reviewer only")},
+    )
+
+
+def render_demo() -> None:
+    d = demo_tieout.load_demo()
+    inputs = d["input"]
+
+    st.title("AI variance commentary, with the check")
+    st.caption(
+        "A prompt from the Finance AI Library writes the commentary. "
+        "Code then checks every figure in it against the numbers. "
+        "All data on this page is invented. No model is called when you open it."
+    )
+
+    # 1. Budget vs actual
+    st.header("1. The numbers")
+    st.caption(f"{inputs['reporting_entity']}, {inputs['period']}. £, actual against budget.")
+    table = []
+    for r in demo_tieout.variance_rows(inputs):
+        table.append({
+            "Line": r["name"],
+            "Actual": f"{r['actual']:,.0f}",
+            "Budget": f"{r['budget']:,.0f}",
+            "Variance": f"{r['variance']:,.0f} ({r['label']})" if r["label"] else "0",
+            "%": f"{r['pct']:.1f}%" if r["pct"] is not None else "",
+        })
+    st.dataframe(table, hide_index=True, use_container_width=True)
+    st.caption(
+        f"Materiality: £{inputs['materiality_threshold_abs']:,.0f} or {inputs['materiality_threshold_pct']}% "
+        "(either). (F) favourable, (A) adverse."
+    )
+
+    # 2. Commentary
+    st.header("2. The commentary")
+    st.caption("Prompt: variance_commentary. Stored sample output, written to the prompt's format.")
+    st.markdown(d["output_ok"])
+
+    # 3. Tie-out
+    st.header("3. The check")
+    st.caption("Every figure in the commentary, traced to a cell in the table or a total computed from it.")
+    _tie_out_panel(d["output_ok"], inputs)
+
+    # 4. Kept failure
+    st.header("4. When it goes wrong")
+    st.markdown(
+        "Same commentary, with one figure misstated: the staff cost overspend is shown as £8,300 "
+        "(5.4% became 6.1%) when the table gives £7,300. It reads fine. The check catches it."
+    )
+    with st.expander("Show the misstated commentary", expanded=False):
+        st.markdown(d["output_misstated"])
+    _tie_out_panel(d["output_misstated"], inputs)
+
+    # 5. Links
+    st.header("Links")
+    st.markdown(f"- [How the library is tested (README results)]({README_RESULTS_URL})")
+    if LINKEDIN_URL:
+        st.markdown(f"- [Keyaan Martin on LinkedIn]({LINKEDIN_URL})")
+    else:
+        st.markdown("- LinkedIn: *(link to be added)*")
+
+
 # ── Main ────────────────────────────────────────────────────────────────────────
 def main() -> None:
+    if DEMO_MODE:
+        render_demo()
+        return
+
     st.title("Finance AI Library")
     st.caption("19 AI prompts for management accountants · Anthropic · OpenAI · Any compatible LLM")
 
