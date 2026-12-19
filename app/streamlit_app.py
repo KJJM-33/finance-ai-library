@@ -291,88 +291,116 @@ def render_run_panel(prompt_def: dict, provider_cfg: dict) -> None:
 
 
 # ── Public demo page ───────────────────────────────────────────────────────────
-def _tie_out_panel(commentary: str, inputs: dict) -> None:
-    rows = demo_tieout.tie_out_rows(commentary, inputs)
+DEMO_CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap');
+:root{--bg:#F6F7F9;--ink:#17212B;--muted:#5B6773;--rule:#D8DDE3;--ok:#1E7B4F;--ok-bg:#DDEFE4;--bad:#B42318;--bad-bg:#F9D9D5;}
+html,body,.stApp,[data-testid="stAppViewContainer"]{background:var(--bg)!important;color:var(--ink)!important;}
+header[data-testid="stHeader"],[data-testid="stToolbar"],[data-testid="stDecoration"],footer,#MainMenu,[data-testid="stSidebar"],[data-testid="collapsedControl"]{display:none!important;}
+.block-container{max-width:720px!important;padding:2.5rem 1.25rem 4rem!important;}
+.stApp *{font-family:'Source Sans 3',system-ui,sans-serif;}
+.stApp h1.d-title,.d-title{font:700 2rem/1.15 'Source Sans 3',sans-serif!important;letter-spacing:-.01em!important;margin:0 0 .8rem!important;padding:0!important;color:var(--ink);}
+.d-lede{font-size:1.08rem;line-height:1.55;color:var(--ink);margin:0 0 .4rem;max-width:60ch;}
+.d-note{font-size:.9rem;color:var(--muted);margin:0 0 2.2rem;max-width:60ch;}
+.stApp h2.d-h,.d-h{font:600 1.3rem/1.3 'Source Sans 3',sans-serif!important;letter-spacing:0!important;margin:2.4rem 0 .35rem!important;padding:1.1rem 0 0!important;border-top:1px solid var(--rule);color:var(--ink);}
+.d-sub{font-size:.92rem;color:var(--muted);margin:0 0 .9rem;max-width:62ch;line-height:1.5;}
+table.ledger{width:100%;border-collapse:collapse;font-size:.95rem;font-variant-numeric:tabular-nums;}
+table.ledger,table.ledger th,table.ledger td{border-left:0!important;border-right:0!important;}
+table.ledger th{font-weight:600;color:var(--muted);text-align:right;padding:.45rem .5rem;border-bottom:1.5px solid var(--ink);font-size:.85rem;}
+table.ledger td{text-align:right;padding:.5rem .5rem;border-bottom:1px solid var(--rule);}
+table.ledger th:first-child,table.ledger td:first-child{text-align:left;padding-left:0;}
+table.ledger tr.total td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);}
+table.ledger .fa{display:inline-block;min-width:1.1em;text-align:center;font-size:.78rem;font-weight:700;border-radius:3px;padding:0 .2em;}
+table.ledger .fa.f{color:var(--ok);background:var(--ok-bg);} table.ledger .fa.a{color:var(--bad);background:var(--bad-bg);}
+table.src td:nth-child(2){text-align:left;color:var(--muted);} table.src th:nth-child(2){text-align:left;}
+table.src td.m{text-align:center;font-weight:700;width:2rem;} td.m.ok{color:var(--ok);} td.m.bad{color:var(--bad);}
+.paper{font-family:'Source Serif 4',Georgia,serif;font-size:1.05rem;line-height:1.7;background:#fff;border:1px solid var(--rule);border-radius:4px;padding:.9rem 1.25rem .5rem;}
+.paper *{font-family:'Source Serif 4',Georgia,serif!important;}
+.paper h3{font:600 .85rem/1.3 'Source Sans 3',sans-serif!important;color:var(--muted);margin:1.1rem 0 .15rem!important;padding:0!important;}
+.paper h3:first-child{margin-top:0!important;}
+.paper h3{font-family:'Source Sans 3',sans-serif!important;}
+.paper p{margin:0 0 .6rem!important;max-width:62ch;}
+mark.fig{color:inherit;padding:.02em .18em;border-radius:3px;font-variant-numeric:tabular-nums;}
+mark.fig.ok{background:var(--ok-bg);} mark.fig.bad{background:var(--bad-bg);box-shadow:inset 0 -2px 0 var(--bad);font-weight:600;}
+.key{font-size:.88rem;color:var(--muted);margin:.2rem 0 .8rem;}
+.key mark{font-family:'Source Sans 3',sans-serif;}
+.status{margin:.7rem 0 0;font-size:1rem;line-height:1.5;}
+.status b{font-weight:700;} .status.ok b{color:var(--ok);} .status.bad b{color:var(--bad);}
+.d-foot{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--rule);font-size:.92rem;color:var(--muted);line-height:1.6;}
+.d-foot a{color:var(--ink);text-decoration-thickness:1px;text-underline-offset:3px;}
+details,[data-testid="stExpander"]{border-color:var(--rule)!important;background:transparent!important;}
+[data-testid="stExpander"] summary,[data-testid="stExpander"] summary p{font-size:.95rem;color:var(--ink)!important;}
+@media (max-width:480px){.d-title{font-size:1.6rem;} .paper{padding:.2rem .9rem .8rem;font-size:1rem;} table.ledger{font-size:.88rem;} table.ledger th,table.ledger td{padding:.45rem .3rem;}}
+</style>
+"""
+
+
+def _status(rows: list[dict], inputs: dict) -> str:
     passed, total = demo_tieout.summarise(rows)
     foot = demo_tieout.foot_check(inputs)
-
-    if passed == total:
-        st.success(f"{passed} of {total} figures trace to the table.")
-    else:
-        st.error(f"{passed} of {total} figures trace to the table. {total - passed} do not.")
-
-    if foot.passed:
-        st.success(
-            f"The table foots: the line variances sum to £{abs(foot.components):,.0f} "
-            f"{'adverse' if foot.total < 0 else 'favourable'}, equal to the EBITDA variance."
-        )
-    else:
-        st.error("The table does not foot: line variances differ from the EBITDA variance.")
-
-    st.dataframe(
-        rows,
-        hide_index=True,
-        use_container_width=True,
-        column_config={"Note": st.column_config.TextColumn("Note", help="Possible origin, for the reviewer only")},
-    )
+    cls = "ok" if passed == total else "bad"
+    line1 = (f'<div class="status {cls}"><b>{passed} of {total} figures traced.</b> '
+             f'<span>{"Every figure is in the table or computed from it." if passed == total else f"{total - passed} are not in the table."}</span></div>')
+    side = "adverse" if foot.total < 0 else "favourable"
+    line2 = (f'<div class="status {"ok" if foot.passed else "bad"}"><b>The table foots.</b> '
+             f'<span>{"The lines sum to £" + format(abs(foot.components), ",.0f") + " " + side + ", matching the EBITDA variance." if foot.passed else "The lines do not sum to the EBITDA variance."}</span></div>')
+    return line1 + line2
 
 
 def render_demo() -> None:
     d = demo_tieout.load_demo()
     inputs = d["input"]
+    ok_rows = demo_tieout.tie_out_rows(d["output_ok"], inputs)
+    bad_rows = demo_tieout.tie_out_rows(d["output_misstated"], inputs)
 
-    st.title("AI variance commentary, with the check")
-    st.caption(
-        "A prompt from the Finance AI Library writes the commentary. "
-        "Code then checks every figure in it against the numbers. "
-        "All data on this page is invented. No model is called when you open it."
-    )
-
-    # 1. Budget vs actual
-    st.header("1. The numbers")
-    st.caption(f"{inputs['reporting_entity']}, {inputs['period']}. £, actual against budget.")
-    table = []
-    for r in demo_tieout.variance_rows(inputs):
-        table.append({
-            "Line": r["name"],
-            "Actual": f"{r['actual']:,.0f}",
-            "Budget": f"{r['budget']:,.0f}",
-            "Variance": f"{r['variance']:,.0f} ({r['label']})" if r["label"] else "0",
-            "%": f"{r['pct']:.1f}%" if r["pct"] is not None else "",
-        })
-    st.dataframe(table, hide_index=True, use_container_width=True)
-    st.caption(
-        f"Materiality: £{inputs['materiality_threshold_abs']:,.0f} or {inputs['materiality_threshold_pct']}% "
-        "(either). (F) favourable, (A) adverse."
-    )
-
-    # 2. Commentary
-    st.header("2. The commentary")
-    st.caption("Prompt: variance_commentary. Stored sample output, written to the prompt's format.")
-    st.markdown(d["output_ok"])
-
-    # 3. Tie-out
-    st.header("3. The check")
-    st.caption("Every figure in the commentary, traced to a cell in the table or a total computed from it.")
-    _tie_out_panel(d["output_ok"], inputs)
-
-    # 4. Kept failure
-    st.header("4. When it goes wrong")
+    st.markdown(DEMO_CSS, unsafe_allow_html=True)
     st.markdown(
-        "Same commentary, with one figure misstated: the staff cost overspend is shown as £8,300 "
-        "(5.4% became 6.1%) when the table gives £7,300. It reads fine. The check catches it."
+        '<h1 class="d-title">AI wrote the commentary. Code checked every number.</h1>'
+        '<p class="d-lede">Variance commentary drafted by a prompt from the Finance AI Library, '
+        'then every figure in it traced back to the budget and actuals.</p>'
+        '<p class="d-note">The company and all figures are invented. The commentary is a stored sample, '
+        'so nothing is sent to a model when you open this page.</p>',
+        unsafe_allow_html=True,
     )
-    with st.expander("Show the misstated commentary", expanded=False):
-        st.markdown(d["output_misstated"])
-    _tie_out_panel(d["output_misstated"], inputs)
 
-    # 5. Links
-    st.header("Links")
-    st.markdown(f"- [How the library is tested (README results)]({README_RESULTS_URL})")
+    st.markdown(
+        f'<h2 class="d-h">The numbers</h2>'
+        f'<p class="d-sub">{inputs["reporting_entity"]}, {inputs["period"]}, in £. '
+        f'Material above £{inputs["materiality_threshold_abs"]:,.0f} or {inputs["materiality_threshold_pct"]:g}%. '
+        f'F is favourable, A is adverse.</p>' + demo_tieout.numbers_table_html(inputs),
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        '<h2 class="d-h">The commentary, checked</h2>'
+        '<p class="key">Each figure is highlighted: <mark class="fig ok">green</mark> traced to the table, '
+        '<mark class="fig bad">red</mark> did not. Tap a figure to see its source.</p>'
+        + demo_tieout.marked_html(d["output_ok"], inputs) + _status(ok_rows, inputs),
+        unsafe_allow_html=True,
+    )
+    with st.expander(f"Where each of the {len(ok_rows)} figures came from"):
+        st.markdown(demo_tieout.ledger_html(ok_rows), unsafe_allow_html=True)
+
+    st.markdown(
+        '<h2 class="d-h">When a figure is wrong</h2>'
+        '<p class="d-sub">Same commentary with one slip: the staff cost overspend is written as £8,300 (6.1%). '
+        'The table gives £7,300 (5.4%). It reads as plausible, which is why the check exists.</p>'
+        + demo_tieout.marked_html(d["output_misstated"], inputs) + _status(bad_rows, inputs),
+        unsafe_allow_html=True,
+    )
+    with st.expander("The figures that failed"):
+        st.markdown(demo_tieout.ledger_html(bad_rows, only_failures=True), unsafe_allow_html=True)
+
+    links = [f'<a href="{README_RESULTS_URL}">How the library is tested</a>']
     if LINKEDIN_URL:
-        st.markdown(f"- [Keyaan Martin on LinkedIn]({LINKEDIN_URL})")
-    else:
-        st.markdown("- LinkedIn: *(link to be added)*")
+        links.append(f'<a href="{LINKEDIN_URL}">Keyaan Martin on LinkedIn</a>')
+    st.markdown(
+        '<div class="d-foot">The check is plain code, not another model. It finds each figure in the text, '
+        'compares it with the table to the precision it was written at, and reports anything it cannot trace. '
+        'It does not judge whether the explanation is right, only whether the numbers are.<br><br>'
+        + " &nbsp;·&nbsp; ".join(links) + "</div>",
+        unsafe_allow_html=True,
+    )
 
 
 # ── Main ────────────────────────────────────────────────────────────────────────

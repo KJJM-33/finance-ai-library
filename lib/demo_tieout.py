@@ -102,3 +102,73 @@ def tie_out_rows(commentary: str, inputs: dict) -> list[dict]:
 def summarise(rows: list[dict]) -> tuple[int, int]:
     """(passed, total)."""
     return sum(1 for r in rows if r["Result"] == "Pass"), len(rows)
+
+
+# ── Presentation helpers (HTML for the public page) ────────────────────────────
+import html as _html
+import re as _re
+
+
+def marked_html(commentary: str, inputs: dict) -> str:
+    """The commentary as HTML with every checked figure marked in place.
+
+    Green = traced to the table. Red = did not. Hover (or long-press) shows the source.
+    Single block, no blank lines, so Streamlit's markdown does not split or indent it.
+    """
+    allowed = build_allowed(inputs)
+    results = tie_out(commentary, allowed)
+    parts, pos = [], 0
+    for t in results:
+        n = t.num
+        parts.append(_html.escape(commentary[pos:n.start]))
+        cls = "ok" if t.traced else "bad"
+        src = _html.escape(t.source if t.traced else "Not in the table", quote=True)
+        parts.append(f'<mark class="fig {cls}" title="{src}">{_html.escape(commentary[n.start:n.end])}</mark>')
+        pos = n.end
+    parts.append(_html.escape(commentary[pos:]))
+    body = "".join(parts)
+    body = _re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", body, flags=_re.S)
+
+    blocks = []
+    for chunk in _re.split(r"\n\s*\n", body.strip()):
+        chunk = chunk.strip()
+        if chunk.startswith("## "):
+            head, _, rest = chunk.partition("\n")
+            blocks.append(f"<h3>{head[3:].strip()}</h3>")
+            chunk = rest.strip()
+        if chunk:
+            blocks.append(f"<p>{chunk.replace(chr(10), ' ')}</p>")
+    return '<div class="paper">' + "".join(blocks) + "</div>"
+
+
+def numbers_table_html(inputs: dict) -> str:
+    """Budget against actual as a plain right-aligned table."""
+    head = "<tr><th>Line</th><th>Actual</th><th>Budget</th><th>Variance</th><th>%</th></tr>"
+    body = []
+    for r in variance_rows(inputs):
+        if r["label"]:
+            var = f'{r["variance"]:,.0f} <span class="fa {"f" if r["label"] == "F" else "a"}">{r["label"]}</span>'
+        else:
+            var = "0"
+        pct = f'{r["pct"]:.1f}%' if r["pct"] is not None else ""
+        cls = ' class="total"' if r["category"] == "profit" else ""
+        body.append(
+            f'<tr{cls}><td>{_html.escape(r["name"])}</td><td>{r["actual"]:,.0f}</td>'
+            f'<td>{r["budget"]:,.0f}</td><td>{var}</td><td>{pct}</td></tr>'
+        )
+    return f'<table class="ledger"><thead>{head}</thead><tbody>{"".join(body)}</tbody></table>'
+
+
+def ledger_html(rows: list[dict], only_failures: bool = False) -> str:
+    """Figure-by-figure source list."""
+    shown = [r for r in rows if r["Result"] == "FAIL"] if only_failures else rows
+    out = ['<table class="ledger src"><thead><tr><th>Figure</th><th>Traced to</th><th></th></tr></thead><tbody>']
+    for r in shown:
+        mark = "&#10003;" if r["Result"] == "Pass" else "&#10007;"
+        cls = "ok" if r["Result"] == "Pass" else "bad"
+        out.append(
+            f'<tr><td>{_html.escape(r["Figure"])}</td><td>{_html.escape(r["Source"])}</td>'
+            f'<td class="m {cls}">{mark}</td></tr>'
+        )
+    out.append("</tbody></table>")
+    return "".join(out)

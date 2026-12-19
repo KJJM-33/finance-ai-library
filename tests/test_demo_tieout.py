@@ -58,3 +58,24 @@ def test_dates_and_years_are_not_treated_as_figures():
 def test_sample_data_is_marked_invented():
     inp = _d()["input"]
     assert "invented" in inp["reporting_entity"].lower()
+
+
+def test_marked_html_marks_failures_red_and_passes_green():
+    d = _d()
+    h = dt.marked_html(d["output_misstated"], d["input"])
+    assert h.count('class="fig bad"') == 3
+    assert h.count('class="fig ok"') == 25
+    assert "<h3>Headline</h3>" in h and "\n\n" not in h      # one block, so Streamlit will not split it
+
+
+def test_marked_html_escapes_markup_in_commentary():
+    d = _d()
+    h = dt.marked_html("## Headline\n\nRevenue <script>x</script> £27,600.", d["input"])
+    assert "<script>" not in h and "&lt;script&gt;" in h
+
+
+def test_tables_render_every_line():
+    inp = _d()["input"]
+    t = dt.numbers_table_html(inp)
+    assert all(it["name"] in t for it in inp["line_items"])
+    assert "16,200" in t
